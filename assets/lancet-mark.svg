@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="128" height="128" fill="none">
+  <g transform="rotate(45 50 50)">
+    <!-- Plunger handle -->
+    <rect x="35" y="6" width="30" height="8" rx="4" fill="#F8F9FB"/>
+    <!-- Plunger stem -->
+    <rect x="46" y="13" width="8" height="14" fill="#F8F9FB"/>
+    <!-- Barrel flange -->
+    <rect x="31" y="25" width="38" height="7" rx="3.5" fill="#F8F9FB"/>
+    <!-- Main barrel with clean graduation cutouts via evenodd -->
+    <path fill="#F8F9FB" fill-rule="evenodd" d="M36 31 H64 V69 Q64 74 59 74 H41 Q36 74 36 69 Z M42 40 H54 V44 H42 Z M42 49 H50 V53 H42 Z M42 58 H54 V62 H42 Z"/>
+    <!-- Hub & needle -->
+    <path fill="#F8F9FB" d="M44 74 H56 L53 81 H47 Z"/>
+    <path fill="#F8F9FB" d="M48 80 H52 L50 96 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+[workspace]
+members = ["crates/win-helper", "crates/cli"]
+resolver = "3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"
