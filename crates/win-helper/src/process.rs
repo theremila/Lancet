@@ -1,6 +1,7 @@
 use std::ffi::c_void;
 use std::mem::{self, size_of};
 
+use lancet_core::{ProcessEntry, Target, find_by_target};
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
 };
@@ -12,6 +13,10 @@ use windows_sys::Win32::System::Threading::{
     OpenProcess, PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION, PROCESS_VM_OPERATION,
     PROCESS_VM_READ, PROCESS_VM_WRITE,
 };
+
+pub fn win_err(call: &str) -> String {
+    format!("{call} failed (err={})", unsafe { GetLastError() })
+}
 
 pub struct OwnedHandle(pub HANDLE);
 
@@ -40,16 +45,12 @@ impl Drop for RemoteAlloc {
     }
 }
 
-pub fn find_pid_by_name(target: &str) -> Result<u32, String> {
-    let target_lower = target.to_ascii_lowercase();
-
+pub fn list_processes() -> Result<Vec<ProcessEntry>, String> {
+    let mut procs = Vec::new();
     unsafe {
         let raw_snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if raw_snap == INVALID_HANDLE_VALUE {
-            return Err(format!(
-                "CreateToolhelp32Snapshot failed (err={})",
-                GetLastError()
-            ));
+            return Err(win_err("CreateToolhelp32Snapshot"));
         }
         let snapshot = OwnedHandle(raw_snap);
 
@@ -57,7 +58,7 @@ pub fn find_pid_by_name(target: &str) -> Result<u32, String> {
         entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
 
         if Process32FirstW(snapshot.0, &mut entry) == 0 {
-            return Err(format!("Process32FirstW failed (err={})", GetLastError()));
+            return Err(win_err("Process32FirstW"));
         }
 
         loop {
@@ -66,17 +67,26 @@ pub fn find_pid_by_name(target: &str) -> Result<u32, String> {
                 .iter()
                 .position(|&c| c == 0)
                 .unwrap_or(entry.szExeFile.len());
-            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
-            if name.to_ascii_lowercase() == target_lower {
-                return Ok(entry.th32ProcessID);
-            }
+            procs.push(ProcessEntry {
+                pid: entry.th32ProcessID,
+                name: String::from_utf16_lossy(&entry.szExeFile[..len]),
+                extra: None,
+            });
             if Process32NextW(snapshot.0, &mut entry) == 0 {
                 break;
             }
         }
     }
+    procs.sort_by_key(|p| p.pid);
+    Ok(procs)
+}
 
-    Err(format!("process '{target}' not found inside Wine prefix"))
+pub fn find_target(target: &Target) -> Result<ProcessEntry, String> {
+    find_by_target(list_processes()?, target, |p| p.pid, |p| &p.name)
+}
+
+pub fn find_pid_by_name(target: &str) -> Result<u32, String> {
+    find_target(&Target::Name(target.to_owned())).map(|p| p.pid)
 }
 
 pub fn open_target(pid: u32) -> Result<OwnedHandle, String> {
@@ -88,10 +98,7 @@ pub fn open_target(pid: u32) -> Result<OwnedHandle, String> {
 
     let raw = unsafe { OpenProcess(access, 0, pid) };
     if raw.is_null() {
-        return Err(format!(
-            "OpenProcess(pid={pid}) failed (err={})",
-            unsafe { GetLastError() }
-        ));
+        return Err(win_err(&format!("OpenProcess(pid={pid})")));
     }
     Ok(OwnedHandle(raw))
 }

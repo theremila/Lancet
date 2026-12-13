@@ -2,3 +2,9 @@
 name = "lancet"
 version = "0.1.0"
 edition = "2024"
+
+[dependencies]
+lancet-core = { path = "../core" }
+
+[target.'cfg(windows)'.dependencies]
+win-helper = { path = "../win-helper" }

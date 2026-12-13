@@ -5,11 +5,20 @@ version = 4
 [[package]]
 name = "lancet"
 version = "0.1.0"
+dependencies = [
+ "lancet-core",
+ "win-helper",
+]
+
+[[package]]
+name = "lancet-core"
+version = "0.1.0"
 
 [[package]]
 name = "win-helper"
 version = "0.1.0"
 dependencies = [
+ "lancet-core",
  "windows-sys",
 ]
 

@@ -1,6 +1,5 @@
 mod cli;
-mod inject;
-mod procfs;
+mod platform;
 
 use std::process::ExitCode;
 
@@ -21,19 +20,22 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         Action::List => {
-            let procs = procfs::discover()?;
+            let procs = platform::list_processes()?;
             if procs.is_empty() {
-                println!("No running Wine/Proton processes found.");
+                println!("No target processes found.");
                 return Ok(());
             }
-            println!("{:<8} {:<30} {}", "PID", "EXECUTABLE", "WINEPREFIX");
+            if cfg!(target_os = "linux") {
+                println!("{:<8} {:<30} WINEPREFIX", "PID", "EXECUTABLE");
+            } else {
+                println!("{:<8} EXECUTABLE", "PID");
+            }
             for p in &procs {
-                let prefix = p
-                    .env
-                    .get("WINEPREFIX")
-                    .map(String::as_str)
-                    .unwrap_or("<unset>");
-                println!("{:<8} {:<30} {}", p.linux_pid, p.exe_name, prefix);
+                if let Some(extra) = &p.extra {
+                    println!("{:<8} {:<30} {}", p.pid, p.name, extra);
+                } else {
+                    println!("{:<8} {}", p.pid, p.name);
+                }
             }
             Ok(())
         }
@@ -42,11 +44,7 @@ fn run() -> Result<(), String> {
             dll,
             method,
             verbose,
-        } => {
-            let procs = procfs::discover()?;
-            let proc_target = procfs::find_target(procs, &target)?;
-            inject::inject(&proc_target, &dll, method, verbose)
-        }
+        } => platform::inject(&target, &dll, method, verbose),
     }
 }
 

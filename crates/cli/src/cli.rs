@@ -1,34 +1,25 @@
 use std::env;
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method {
-    LoadLibraryA,
-    LoadLibraryW,
-}
+use lancet_core::{Method, Target};
 
-impl Method {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::LoadLibraryA => "lla",
-            Self::LoadLibraryW => "llw",
-        }
-    }
+const USAGE: &str = "\
+lancet — inject a Windows DLL into a running process (Windows & Linux/Proton)
 
-    fn parse(raw: &str) -> Result<Self, String> {
-        match raw.to_ascii_lowercase().as_str() {
-            "lla" | "loadlibrarya" => Ok(Self::LoadLibraryA),
-            "llw" | "loadlibraryw" => Ok(Self::LoadLibraryW),
-            other => Err(format!("unsupported method '{other}' (use 'lla' or 'llw')")),
-        }
-    }
-}
+Usage:
+  lancet -p <process.exe> -d <mod.dll> [-m lla|llw] [-v]
+  lancet --pid <pid> -d <mod.dll> [-m lla|llw] [-v]
+  lancet --list
 
-#[derive(Debug)]
-pub enum Target {
-    Name(String),
-    Pid(u32),
-}
+Options:
+  -p, --process <name>   Target executable name
+      --pid <pid>        Target process PID
+  -d, --dll <path>       Path to the .dll to inject
+  -m, --method <lla|llw> Injection method (default: lla)
+  -l, --list             List running target processes
+  -v, --verbose          Print extra runtime details
+  -h, --help             Show this help
+";
 
 #[derive(Debug)]
 pub enum Action {
@@ -53,19 +44,16 @@ pub fn parse_args() -> Result<Action, String> {
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "-p" | "--process" => {
-                process = Some(next_val(&mut args, "--process")?);
-            }
+            "-p" | "--process" => process = Some(next_val(&mut args, "--process")?),
             "--pid" => {
                 let raw = next_val(&mut args, "--pid")?;
-                pid = Some(raw.parse::<u32>().map_err(|_| format!("invalid --pid '{raw}'"))?);
+                pid = Some(
+                    raw.parse::<u32>()
+                        .map_err(|_| format!("invalid --pid '{raw}'"))?,
+                );
             }
-            "-d" | "--dll" => {
-                dll = Some(PathBuf::from(next_val(&mut args, "--dll")?));
-            }
-            "-m" | "--method" => {
-                method = Method::parse(&next_val(&mut args, "--method")?)?;
-            }
+            "-d" | "--dll" => dll = Some(PathBuf::from(next_val(&mut args, "--dll")?)),
+            "-m" | "--method" => method = Method::parse(&next_val(&mut args, "--method")?)?,
             "-l" | "--list" => list = true,
             "-v" | "--verbose" => verbose = true,
             "-h" | "--help" => return Ok(Action::Help),
@@ -97,21 +85,7 @@ pub fn parse_args() -> Result<Action, String> {
 }
 
 pub fn print_usage() {
-    println!("lancet — inject a Windows DLL into a running Proton/Wine process");
-    println!();
-    println!("Usage:");
-    println!("  lancet -p <process.exe> -d <mod.dll> [-m lla|llw] [-v]");
-    println!("  lancet --pid <pid> -d <mod.dll> [-m lla|llw] [-v]");
-    println!("  lancet --list");
-    println!();
-    println!("Options:");
-    println!("  -p, --process <name>   Windows executable name");
-    println!("      --pid <pid>        Linux PID of the Wine/Proton process");
-    println!("  -d, --dll <path>       Path to the .dll to inject");
-    println!("  -m, --method <lla|llw> Injection method (default: lla)");
-    println!("  -l, --list             List running Wine/Proton processes");
-    println!("  -v, --verbose          Print Wine binary and prefix details");
-    println!("  -h, --help             Show this help");
+    print!("{USAGE}");
 }
 
 fn next_val(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {

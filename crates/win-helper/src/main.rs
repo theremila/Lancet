@@ -1,10 +1,8 @@
-mod methods;
-mod process;
-
 use std::env;
 use std::process::ExitCode;
 
-use methods::Method;
+use lancet_core::Method;
+use win_helper::{methods, process};
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
@@ -34,7 +32,7 @@ fn main() -> ExitCode {
 
     println!(
         "[lancet-helper] Target {process_name} (Wine PID {pid}), injecting via {}...",
-        args[1]
+        method.as_str()
     );
     match methods::inject(pid, dll_path, method) {
         Ok(module_lo) => {

@@ -5,7 +5,7 @@
     <img alt="Lancet" src="assets/banner-dark.png" height="72">
   </picture>
 
-  <p>Simple Linux CLI for injecting Windows DLLs into running Proton and Wine games.</p>
+  <p>Minimal CLI for injecting Windows DLLs into running processes on Windows and Linux (Proton/Wine).</p>
 
   <p>
     <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-1f2328?style=flat&labelColor=0d1117">
@@ -15,20 +15,20 @@
 
 ## Features
 
-- Finds running Proton/Wine games automatically.
+- Native Windows support (`lancet.exe`) and automatic Proton/Wine prefix discovery on Linux (`lancet`).
 - Works out of the box with Steam Proton prefixes — no manual env setup.
-- Single standalone binary, drop it anywhere.
+- Single standalone binary per platform, drop it anywhere.
 - Supports `LoadLibraryA` (`lla`, default) and `LoadLibraryW` (`llw`).
 
 ## Usage
 
-List running Wine/Proton processes:
+List running target processes:
 
 ```sh
 ./lancet --list
 ```
 
-Inject a DLL into a game:
+Inject a DLL into a process:
 
 ```sh
 ./lancet -p "Game.exe" -d ./mod.dll
@@ -50,7 +50,9 @@ cargo install cargo-xwin
 ./build.sh
 ```
 
-Output: `target/release/lancet`.
+Output:
+- Linux: `target/release/lancet`
+- Windows: `target/x86_64-pc-windows-msvc/release/lancet.exe`
 
 ## License
 

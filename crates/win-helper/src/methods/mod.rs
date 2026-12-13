@@ -4,7 +4,7 @@ pub mod llw;
 use std::ffi::c_void;
 use std::mem;
 
-use windows_sys::Win32::Foundation::GetLastError;
+use lancet_core::Method;
 use windows_sys::Win32::System::Diagnostics::Debug::WriteProcessMemory;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
 use windows_sys::Win32::System::Memory::{MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAllocEx};
@@ -12,23 +12,7 @@ use windows_sys::Win32::System::Threading::{
     CreateRemoteThread, GetExitCodeThread, INFINITE, WaitForSingleObject,
 };
 
-use crate::process::{OwnedHandle, RemoteAlloc, open_target};
-
-#[derive(Clone, Copy)]
-pub enum Method {
-    LoadLibraryA,
-    LoadLibraryW,
-}
-
-impl Method {
-    pub fn parse(raw: &str) -> Result<Self, String> {
-        match raw.to_ascii_lowercase().as_str() {
-            "lla" | "loadlibrarya" => Ok(Self::LoadLibraryA),
-            "llw" | "loadlibraryw" => Ok(Self::LoadLibraryW),
-            other => Err(format!("unsupported method '{other}' (expected lla or llw)")),
-        }
-    }
-}
+use crate::process::{OwnedHandle, RemoteAlloc, open_target, win_err};
 
 pub fn inject(pid: u32, dll_path: &str, method: Method) -> Result<u32, String> {
     match method {
@@ -46,16 +30,13 @@ pub(crate) fn remote_load_library(
     let process = open_target(pid)?;
 
     unsafe {
-        let kernel32 = GetModuleHandleA(b"kernel32.dll\0".as_ptr());
+        let kernel32 = GetModuleHandleA(c"kernel32.dll".as_ptr().cast::<u8>());
         if kernel32.is_null() {
-            return Err(format!(
-                "GetModuleHandleA(kernel32.dll) failed (err={})",
-                GetLastError()
-            ));
+            return Err(win_err("GetModuleHandleA(kernel32.dll)"));
         }
 
         let Some(load_library) = GetProcAddress(kernel32, export_name.as_ptr()) else {
-            return Err(format!("GetProcAddress failed (err={})", GetLastError()));
+            return Err(win_err("GetProcAddress"));
         };
 
         let remote_ptr = VirtualAllocEx(
@@ -66,7 +47,7 @@ pub(crate) fn remote_load_library(
             PAGE_READWRITE,
         );
         if remote_ptr.is_null() {
-            return Err(format!("VirtualAllocEx failed (err={})", GetLastError()));
+            return Err(win_err("VirtualAllocEx"));
         }
         let remote = RemoteAlloc {
             process: process.0,
@@ -82,10 +63,7 @@ pub(crate) fn remote_load_library(
             &mut written,
         ) == 0
         {
-            return Err(format!(
-                "WriteProcessMemory failed (err={})",
-                GetLastError()
-            ));
+            return Err(win_err("WriteProcessMemory"));
         }
 
         let start: unsafe extern "system" fn(*mut c_void) -> u32 = mem::transmute(load_library);
@@ -99,10 +77,7 @@ pub(crate) fn remote_load_library(
             std::ptr::null_mut(),
         );
         if raw_thread.is_null() {
-            return Err(format!(
-                "CreateRemoteThread failed (err={})",
-                GetLastError()
-            ));
+            return Err(win_err("CreateRemoteThread"));
         }
         let thread = OwnedHandle(raw_thread);
 
